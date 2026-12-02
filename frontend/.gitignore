@@ -1,0 +1,4 @@
+# demo sunucusu log çıktıları
+.server.out
+.server.err
+node_modules/

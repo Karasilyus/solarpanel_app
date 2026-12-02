@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Güneş Takip Panosu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --sans:"Inter","Segoe UI",system-ui,sans-serif;
+  --disp:"Space Grotesk","Inter",system-ui,sans-serif;
+  --track:#ff8a3d;--fix:#39b8ff;--fark:#ffd24a;--good:#34d399;
+  --bg:#0a0f1e;--surf:#101829;--surf2:#0c1322;--line:#20304b;--grid:#1b2740;
+  --ink:#e9eefc;--muted:#8ea4c6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);color:var(--ink);
+  background:radial-gradient(1200px 520px at 82% -8%,#15213f 0,transparent 60%),var(--bg);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.col{max-width:1200px;margin-inline:auto;padding-block:18px 52px;display:flex;flex-direction:column;gap:16px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.top h1{font-family:var(--disp);font-size:22px;margin:0;font-weight:700;color:#fff}
+.top .sub{font-size:12.5px;color:var(--muted)}
+.top .live{display:flex;gap:8px;flex-wrap:wrap;font-size:12px}
+.pill{display:inline-flex;gap:6px;align-items:center;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+.dot.off{background:#f0556a;box-shadow:0 0 8px #f0556a}
+.dot.night{background:var(--muted);box-shadow:none}
+
+.banner{font-size:12.5px;border-radius:12px;padding:9px 14px;border:1px solid}
+.banner.demo{background:rgba(255,210,74,.08);border-color:#4a431a;color:#ffe59e}
+.banner.err{background:rgba(240,85,106,.1);border-color:#5a2730;color:#ffc2cb}
+
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:1fr 1fr}
+.g2a{grid-template-columns:1.4fr 1fr}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:15px 16px;min-width:0}
+.card h3{font-size:12px;margin:0 0 8px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;
+  display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h3 .x{font-weight:500;text-transform:none;letter-spacing:0}
+.kpi{position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--track))}
+.kpi .v{font-family:var(--disp);font-size:30px;font-weight:700;line-height:1;color:#fff}
+.kpi .v small{font-size:14px;color:var(--muted);font-weight:500}
+.kpi .d{font-size:12px;margin-top:6px;color:var(--muted)}
+
+.chart{position:relative;overflow-x:auto;width:100%}
+.chart svg{display:block;width:100%;height:auto;min-width:280px}
+.chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:4px}
+.chip{font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:8px 14px;cursor:pointer;
+  border:1.5px solid var(--line);background:var(--surf2);color:var(--muted);transition:all .18s;display:inline-flex;gap:7px;align-items:center}
+.chip .d{width:11px;height:11px;border-radius:3px}
+.chip[data-s=trk] .d{background:var(--track)}.chip[data-s=fix] .d{background:var(--fix)}.chip[data-s=fark] .d{background:var(--fark)}
+.chip.on[data-s=trk]{background:rgba(255,138,61,.16);color:#ffd9bf;border-color:var(--track)}
+.chip.on[data-s=fix]{background:rgba(57,184,255,.16);color:#cfeaff;border-color:var(--fix)}
+.chip.on[data-s=fark]{background:rgba(255,210,74,.16);color:#fff0c2;border-color:var(--fark)}
+.cw{position:relative}
+.tip{position:absolute;pointer-events:none;background:#0b1424;border:1px solid #2a3c5c;border-radius:9px;padding:7px 10px;font-size:12px;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:3;line-height:1.5}
+
+.sunnum{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px}
+.sunnum .v{font-family:var(--disp);font-size:26px;font-weight:700}
+.foot{font-size:11px;color:var(--muted);margin-top:auto;padding-top:8px}
+.readout{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:baseline;margin:0}
+.readout dt{font-size:12.5px;color:var(--muted)}
+.readout dd{margin:0;text-align:right;font-family:var(--mono);font-size:13px}
+.readout dd.pend{color:var(--muted);opacity:.65}
+.scene{background:#0b1322;border:1px solid var(--line);border-radius:12px;padding:6px;width:100%}
+.tag{font-size:11px;font-weight:600;border-radius:5px;padding:2px 8px;display:inline-block}
+.accent-t{color:var(--track)}.accent-f{color:var(--fix)}.accent-k{color:var(--fark)}.accent-g{color:var(--good)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px}
+.legend b{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+@media (max-width:980px){.g4{grid-template-columns:repeat(2,1fr)}.g2,.g2a{grid-template-columns:1fr}}
+@media (max-width:520px){.g4{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="col" id="app">
+  <div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">panel-01 · İstanbul, Tepecik · takip paneli vs 35° sabit</div></div>
+    <div class="live"><span class="pill mono">bağlanıyor…</span></div></div>
+  <div class="card">Yükleniyor…</div>
+</div>
+
+<script id="sample" type="application/json">
+{"day":[{"m":400,"t":"06:40","el":0.1,"az":79.6,"trk":0.05,"fix":0.01},{"m":430,"t":"07:10","el":5.7,"az":84.5,"trk":1.93,"fix":0.56},{"m":460,"t":"07:40","el":11.4,"az":89.3,"trk":3.89,"fix":1.13},{"m":490,"t":"08:10","el":17.1,"az":94.3,"trk":5.91,"fix":1.72},{"m":520,"t":"08:40","el":22.7,"az":99.5,"trk":7.86,"fix":3.06},{"m":550,"t":"09:10","el":28.2,"az":105,"trk":9.56,"fix":4.66},{"m":580,"t":"09:40","el":33.6,"az":110.9,"trk":10.95,"fix":6.32},{"m":610,"t":"10:10","el":38.8,"az":117.6,"trk":12.11,"fix":7.96},{"m":640,"t":"10:40","el":43.6,"az":125.1,"trk":13.22,"fix":9.61},{"m":670,"t":"11:10","el":48,"az":133.7,"trk":14.39,"fix":11.29},{"m":700,"t":"11:40","el":51.7,"az":143.6,"trk":15.56,"fix":12.9},{"m":720,"t":"12:00","el":53.8,"az":151.1,"trk":16.24,"fix":13.82},{"m":750,"t":"12:30","el":56,"az":163.5,"trk":16.89,"fix":14.74},{"m":770,"t":"12:50","el":56.8,"az":172.3,"trk":17.02,"fix":14.96},{"m":790,"t":"13:10","el":57,"az":181.3,"trk":16.89,"fix":14.85},{"m":820,"t":"13:40","el":56.2,"az":194.8,"trk":16.35,"fix":14.18},{"m":850,"t":"14:10","el":54.2,"az":207.3,"trk":15.62,"fix":13.14},{"m":880,"t":"14:40","el":51.1,"az":218.5,"trk":14.93,"fix":11.95},{"m":910,"t":"15:10","el":47.2,"az":228.2,"trk":14.28,"fix":10.68},{"m":940,"t":"15:40","el":42.7,"az":236.6,"trk":13.53,"fix":9.23},{"m":970,"t":"16:10","el":37.8,"az":243.9,"trk":12.46,"fix":7.54},{"m":1000,"t":"16:40","el":32.6,"az":250.4,"trk":10.97,"fix":5.69},{"m":1030,"t":"17:10","el":27.2,"az":256.3,"trk":9.16,"fix":3.88},{"m":1060,"t":"17:40","el":21.7,"az":261.7,"trk":7.22,"fix":2.32},{"m":1090,"t":"18:10","el":16,"az":266.8,"trk":5.31,"fix":1.54},{"m":1120,"t":"18:40","el":10.4,"az":271.8,"trk":3.47,"fix":1.01},{"m":1150,"t":"19:10","el":4.8,"az":276.6,"trk":1.62,"fix":0.47},{"m":1170,"t":"19:30","el":1,"az":279.9,"trk":0.36,"fix":0.1}],
+"dayTot":{"trk":135.5,"fix":92.4,"gain":43.1,"gainPct":46.6,"peakT":17,"peakF":15,"complete":548,"cov":91.5},
+"inst":{"trkW":16.9,"fixW":14.9,"trkV":6.37,"trkA":2649,"fixV":6.13,"fixA":2423,"servoAz":181.3,"servoEl":57,"uptime_s":51000,"boot":4},
+"week":[{"d":"Pzt","g":24.8},{"d":"Sal","g":27.1},{"d":"Çar","g":19.3},{"d":"Per","g":28.6},{"d":"Cum","g":25.9},{"d":"Cmt","g":15.2},{"d":"Paz","g":26.4}],
+"health":{"cov":91.5,"gaps":3}}
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var API="";  // aynı origin. Gerçek backend: "http://localhost:3000"
+  var SAMPLE=JSON.parse(document.getElementById("sample").textContent);
+  var R=Math.PI/180,Dg=180/Math.PI,LAT=41.03,LON=28.57,LOC="İstanbul, Tepecik";
+  var pad=function(n){return String(n).padStart(2,"0");};
+  var r1=function(v){return Math.round(v*10)/10;};
+  var esc=function(s){return String(s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});};
+  function cardinal(a){return ["K","KD","D","GD","G","GB","B","KB"][Math.round(a/45)%8];}
+
+  /* ---- canlı güneş ---- */
+  function solarPos(date){
+    var JD=date.getTime()/86400000+2440587.5,T=(JD-2451545)/36525;
+    var L0=(280.46646+T*(36000.76983+T*0.0003032))%360;if(L0<0)L0+=360;
+    var M=357.52911+T*(35999.05029-0.0001537*T),e=0.016708634-T*(0.000042037+0.0000001267*T);
+    var C=Math.sin(M*R)*(1.914602-T*(0.004817+0.000014*T))+Math.sin(2*M*R)*(0.019993-0.000101*T)+Math.sin(3*M*R)*0.000289;
+    var lambda=L0+C-0.00569-0.00478*Math.sin((125.04-1934.136*T)*R);
+    var eps0=23+(26+(21.448-T*(46.815+T*(0.00059-T*0.001813)))/60)/60,eps=eps0+0.00256*Math.cos((125.04-1934.136*T)*R);
+    var delta=Dg*Math.asin(Math.sin(eps*R)*Math.sin(lambda*R)),y=Math.tan(eps/2*R);y=y*y;
+    var EoT=4*Dg*(y*Math.sin(2*L0*R)-2*e*Math.sin(M*R)+4*e*y*Math.sin(M*R)*Math.cos(2*L0*R)-0.5*y*y*Math.sin(4*L0*R)-1.25*e*e*Math.sin(2*M*R));
+    var mins=date.getUTCHours()*60+date.getUTCMinutes()+date.getUTCSeconds()/60,TST=(mins+EoT+4*LON)%1440;if(TST<0)TST+=1440;
+    var HA=TST/4-180,latR=LAT*R,dR=delta*R;
+    var cosZ=Math.sin(latR)*Math.sin(dR)+Math.cos(latR)*Math.cos(dR)*Math.cos(HA*R);cosZ=Math.max(-1,Math.min(1,cosZ));
+    var zen=Dg*Math.acos(cosZ),el=90-zen,te=Math.tan(el*R),r=0;
+    if(el>85)r=0;else if(el>5)r=(58.1/te-0.07/(te*te*te)+0.000086/Math.pow(te,5))/3600;
+    else if(el>-0.575)r=(1735+el*(-518.2+el*(103.4+el*(-12.79+el*0.711))))/3600;else r=(-20.772/te)/3600;
+    el=el+r;
+    var caz=(Math.sin(latR)*Math.cos(zen*R)-Math.sin(dR))/(Math.cos(latR)*Math.sin(zen*R));caz=Math.max(-1,Math.min(1,caz));
+    var az=Dg*Math.acos(caz);az=HA>0?(az+180)%360:(540-az)%360;
+    return {el:el,az:az};
+  }
+  function sunDotXY(el,az){var X0=30,X1=270,YT=22,YH=128;
+    return {cx:X0+(Math.max(90,Math.min(270,az))-90)/180*(X1-X0),cy:YH-Math.max(0,Math.min(90,el))/90*(YH-YT)};}
+  function sunArc(el,az){var d=sunDotXY(el,az),below=el<0;
+    return '<svg viewBox="0 0 300 150" role="img" aria-label="Güneşin konumu">'+
+      '<path d="M30 128 A 120 120 0 0 1 270 128" fill="none" stroke="var(--grid)" stroke-width="2" stroke-dasharray="4 5"/>'+
+      '<line x1="18" y1="128" x2="282" y2="128" stroke="var(--muted)" opacity="0.5"/>'+
+      '<text x="30" y="144" fill="var(--muted)" font-size="10" font-family="monospace">D</text>'+
+      '<text x="150" y="144" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="monospace">G</text>'+
+      '<text x="270" y="144" text-anchor="end" fill="var(--muted)" font-size="10" font-family="monospace">B</text>'+
+      '<circle class="js-sun-dot" cx="'+d.cx.toFixed(1)+'" cy="'+d.cy.toFixed(1)+'" r="9" fill="var(--fark)" opacity="'+(below?0.15:1)+'"><title>Güneş</title></circle></svg>';}
+
+  /* ---- biçim ---- */
+  function fmtA(ma){if(ma==null)return "—";return ma>=1000?(ma/1000).toFixed(2)+" A":Math.round(ma)+" mA";}
+  function fmtV(v){return v==null?"—":(+v).toFixed(2)+" V";}
+  function uptime(s){if(s==null)return "—";var h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+" sa "+pad(m)+" dk";}
+  function hhmm(h){var H=Math.floor(h),M=Math.round((h-H)*60);if(M===60){H++;M=0;}return pad(H)+":"+pad(M);}
+  function localHour(iso){var d=new Date(iso);return ((d.getUTCHours()*60+d.getUTCMinutes())+180)/60%24;}
+
+  /* ====== Versus grafiği (etkileşimli) ====== */
+  var vState={trk:true,fix:true,fark:true};
+  function versusSVG(series){
+    var hs=series.map(function(p){return p.h;});
+    var HMIN=Math.floor(Math.min.apply(null,hs)),HMAX=Math.ceil(Math.max.apply(null,hs));
+    var PM=Math.max(5,Math.ceil(Math.max.apply(null,series.map(function(p){return p.trk;}))/5)*5);
+    var X0=50,X1=1016,Y0=18,Y1=286;
+    var x=function(h){return X0+(h-HMIN)/(HMAX-HMIN)*(X1-X0);};
+    var y=function(v){return Y1-v/PM*(Y1-Y0);};
+    var plt=series.map(function(p){return x(p.h).toFixed(1)+","+y(p.trk).toFixed(1);}).join(" ");
+    var plf=series.map(function(p){return x(p.h).toFixed(1)+","+y(p.fix).toFixed(1);}).join(" ");
+    var s='<svg viewBox="0 0 1040 316" role="img" aria-label="Takip ve sabit güç karşılaştırması">';
+    s+='<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+    for(var g=0;g<=PM+0.1;g+=PM/4){s+='<line x1="'+X0+'" y1="'+y(g).toFixed(1)+'" x2="'+X1+'" y2="'+y(g).toFixed(1)+'" stroke="var(--grid)"/>';
+      s+='<text x="'+(X0-8)+'" y="'+(y(g)+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="var(--muted)" font-family="monospace">'+Math.round(g)+'</text>';}
+    if(vState.fark){var area=series.map(function(p){return x(p.h).toFixed(1)+","+y(p.trk).toFixed(1);}).join(" ")+" "+
+      series.slice().reverse().map(function(p){return x(p.h).toFixed(1)+","+y(p.fix).toFixed(1);}).join(" ");
+      s+='<polygon points="'+area+'" fill="var(--fark)" opacity=".16"/>';}
+    if(vState.fix)s+='<polyline points="'+plf+'" fill="none" stroke="var(--fix)" stroke-width="2.6" filter="url(#glow)"/>';
+    if(vState.trk)s+='<polyline points="'+plt+'" fill="none" stroke="var(--track)" stroke-width="2.8" filter="url(#glow)"/>';
+    for(var h=HMIN;h<=HMAX;h++){if(h%2===0)s+='<text x="'+x(h).toFixed(1)+'" y="308" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="monospace">'+pad(h)+'</text>';}
+    s+='<line id="v-guide" x1="0" y1="'+Y0+'" x2="0" y2="'+Y1+'" stroke="#fff" stroke-width="1" opacity="0"/>';
+    return s+'</svg>';
+  }
+  function wireVersus(series){
+    var cw=document.getElementById("v-cw");if(!cw)return;var svg=cw.querySelector("svg"),tip=document.getElementById("v-tip"),guide=document.getElementById("v-guide");
+    var hs=series.map(function(p){return p.h;}),HMIN=Math.floor(Math.min.apply(null,hs)),HMAX=Math.ceil(Math.max.apply(null,hs)),X0=50,X1=1016;
+    function move(ev){var r=svg.getBoundingClientRect(),cl=ev.touches?ev.touches[0]:ev;
+      var rel=(cl.clientX-r.left)/r.width*1040,frac=Math.max(0,Math.min(1,(rel-X0)/(X1-X0))),h=HMIN+frac*(HMAX-HMIN);
+      var best=series[0],bd=1e9;series.forEach(function(p){var d=Math.abs(p.h-h);if(d<bd){bd=d;best=p;}});
+      var gx=X0+(best.h-HMIN)/(HMAX-HMIN)*(X1-X0);guide.setAttribute("x1",gx);guide.setAttribute("x2",gx);guide.setAttribute("opacity",".4");
+      var px=gx/1040*r.width;tip.style.opacity="1";tip.style.left=Math.min(r.width-160,Math.max(0,px+12))+"px";tip.style.top="8px";
+      tip.innerHTML='<b class="mono">'+hhmm(best.h)+'</b><br>Takip <b class="accent-t">'+r1(best.trk)+' W</b><br>Sabit <b class="accent-f">'+r1(best.fix)+' W</b><br>Fark <b class="accent-k">+'+r1(best.trk-best.fix)+' W</b>';}
+    function leave(){tip.style.opacity="0";guide.setAttribute("opacity","0");}
+    cw.onmousemove=move;cw.onmouseleave=leave;cw.ontouchmove=function(e){move(e);e.preventDefault();};
+  }
+
+  /* ---- diğer grafikler ---- */
+  function dailyBars(t){var trk=t.trk_wh,fix=t.fix_wh,MAX=Math.max(1,Math.ceil(Math.max(trk,fix)/50)*50),X0=46,Y1=186,Y0=20;
+    var h2=function(v){return v/MAX*(Y1-Y0);};var s='<svg viewBox="0 0 300 214" role="img" aria-label="Günlük enerji">';
+    for(var g=0;g<=MAX+0.1;g+=MAX/2){var yy=Y1-h2(g);s+='<line x1="'+X0+'" y1="'+yy.toFixed(1)+'" x2="290" y2="'+yy.toFixed(1)+'" stroke="var(--grid)"/>';
+      s+='<text x="40" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="var(--muted)" font-family="monospace">'+Math.round(g)+'</text>';}
+    var ht=h2(trk),hf=h2(fix);
+    s+='<rect x="92" y="'+(Y1-ht).toFixed(1)+'" width="66" height="'+ht.toFixed(1)+'" rx="5" fill="var(--track)"/>';
+    s+='<rect x="184" y="'+(Y1-hf).toFixed(1)+'" width="66" height="'+hf.toFixed(1)+'" rx="5" fill="var(--fix)"/>';
+    s+='<text x="125" y="'+(Y1-ht-7).toFixed(1)+'" text-anchor="middle" fill="#fff" font-size="12" font-family="monospace" font-weight="600">'+Math.round(trk)+'</text>';
+    s+='<text x="217" y="'+(Y1-hf-7).toFixed(1)+'" text-anchor="middle" fill="#fff" font-size="12" font-family="monospace" font-weight="600">'+Math.round(fix)+'</text>';
+    s+='<text x="125" y="206" text-anchor="middle" fill="var(--muted)" font-size="12">Takip</text><text x="217" y="206" text-anchor="middle" fill="var(--muted)" font-size="12">Sabit</text>';
+    return s+'</svg>';}
+  function trendBars(week){var A=week.slice(-7),vals=A.map(function(d){return d.g||0;});
+    var MAX=Math.max(10,Math.ceil(Math.max.apply(null,vals)/5)*5),X0=40,W=560,Y0=16,Y1=150,slot=W/A.length,bw=Math.min(52,slot-8);
+    var s='<svg viewBox="0 0 600 180" role="img" aria-label="7 günlük kazanç">';
+    for(var g=0;g<=MAX+0.1;g+=MAX/2){var yy=Y1-g/MAX*(Y1-Y0);s+='<line x1="'+X0+'" y1="'+yy.toFixed(1)+'" x2="590" y2="'+yy.toFixed(1)+'" stroke="var(--grid)"/>';
+      s+='<text x="32" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="var(--muted)" font-family="monospace">'+Math.round(g)+'</text>';}
+    A.forEach(function(d,i){var g=vals[i],x=X0+slot*i+(slot-bw)/2,hh=g/MAX*(Y1-Y0),yy=Y1-hh;
+      s+='<rect x="'+x.toFixed(1)+'" y="'+yy.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0,hh).toFixed(1)+'" rx="4" fill="var(--track)"/>';
+      s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(yy-6).toFixed(1)+'" text-anchor="middle" fill="#fff" font-size="11" font-family="monospace" font-weight="600">'+r1(g)+'</text>';
+      s+='<text x="'+(x+bw/2).toFixed(1)+'" y="168" text-anchor="middle" fill="var(--muted)" font-size="11">'+d.d+'</text>';});
+    return s+'</svg>';}
+  function sceneSVG(inst){var sel=inst.servoEl!=null?inst.servoEl:55;
+    return '<svg viewBox="0 0 360 212" role="img" aria-label="Panel şeması">'+
+      '<line x1="20" y1="190" x2="340" y2="190" stroke="var(--muted)" opacity="0.5"/>'+
+      '<circle cx="298" cy="44" r="15" fill="var(--fark)"/>'+
+      '<g stroke="var(--fark)" stroke-width="2" stroke-linecap="round"><line x1="298" y1="16" x2="298" y2="24"/><line x1="298" y1="64" x2="298" y2="72"/><line x1="270" y1="44" x2="278" y2="44"/><line x1="318" y1="44" x2="326" y2="44"/></g>'+
+      '<line x1="298" y1="44" x2="110" y2="138" stroke="var(--fark)" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>'+
+      '<line x1="88" y1="156" x2="132" y2="120" stroke="var(--track)" stroke-width="7" stroke-linecap="round"/>'+
+      '<text x="110" y="182" text-anchor="middle" fill="#fff" font-size="11" font-family="monospace">takip · '+r1(sel)+'°</text>'+
+      '<line x1="230" y1="186" x2="266" y2="164" stroke="var(--fix)" stroke-width="7" stroke-linecap="round"/>'+
+      '<text x="250" y="182" text-anchor="middle" fill="var(--muted)" font-size="11" font-family="monospace">sabit · 35°</text></svg>';}
+
+  /* ---- model kur: canlı veya örnek ---- */
+  function modelFromSample(){
+    var s=SAMPLE;var series=s.day.map(function(p){return {h:p.m/60,trk:p.trk,fix:p.fix};});
+    return {source:"demo",online:true,night:false,clock:null,
+      series:series,
+      inst:{trkW:s.inst.trkW,fixW:s.inst.fixW,gainPct:r1((s.inst.trkW-s.inst.fixW)/s.inst.fixW*100),
+        trkV:s.inst.trkV,trkA:s.inst.trkA,fixV:s.inst.fixV,fixA:s.inst.fixA,
+        servoAz:s.inst.servoAz,servoEl:s.inst.servoEl,uptime_s:s.inst.uptime_s,boot:s.inst.boot,ts:null},
+      today:{date:s.meta?s.meta.date:"örnek",trk_wh:s.dayTot.trk,fix_wh:s.dayTot.fix,gain_wh:s.dayTot.gain,gain_percent:s.dayTot.gainPct,
+        complete_minutes:s.dayTot.complete,coverage_percent:s.dayTot.cov,peakT:s.dayTot.peakT,peakF:s.dayTot.peakF},
+      week:s.week,health:{cov:s.health.cov,gaps:s.health.gaps}};
+  }
+  function getJSON(q){return fetch(API+q,{headers:{Accept:"application/json"}}).then(function(r){if(!r.ok)throw new Error(q+" "+r.status);return r.json();});}
+  function modelFromLive(){
+    return getJSON("/api/dashboard/daily").then(function(daily){
+      if(!daily.length)throw new Error("veri yok");
+      var today=daily[daily.length-1],seriesDate=today.date;
+      return Promise.all([Promise.resolve(daily),
+        getJSON("/api/dashboard/status").catch(function(){return{};}),
+        getJSON("/api/dashboard/series?date="+seriesDate+"&interval=5").catch(function(){return{points:[]};}),
+        getJSON("/api/dashboard/health").catch(function(){return{days:[],gaps:[]};})
+      ]).then(function(a){
+        var daily=a[0],st=a[1],series=a[2],health=a[3];
+        var pts=(series.points||[]).filter(function(p){return p.trk_wh!=null;}).map(function(p){return {h:localHour(p.ts),trk:p.trk_wh*60,fix:(p.fix_wh||0)*60};});
+        var peakT=0,peakF=0;pts.forEach(function(p){peakT=Math.max(peakT,p.trk);peakF=Math.max(peakF,p.fix);});
+        var today=daily[daily.length-1];
+        var days=(health.days||[]).filter(function(d){return d.records>0;});
+        var cov=days.length?r1(days.reduce(function(x,d){return x+d.coverage_percent;},0)/days.length):0;
+        return {source:"live",online:!!st.online,night:(solarPos(new Date()).el<0),clock:null,
+          series:pts.length?pts:modelFromSample().series,
+          inst:{trkW:st.trk?st.trk.power_w:null,fixW:st.fix?st.fix.power_w:null,gainPct:st.gain_percent,
+            trkV:st.trk?st.trk.v:null,trkA:st.trk?st.trk.ma:null,fixV:st.fix?st.fix.v:null,fixA:st.fix?st.fix.ma:null,
+            servoAz:st.servo?st.servo.az:null,servoEl:st.servo?st.servo.el:null,uptime_s:st.uptime_s,boot:st.boot,ts:st.ts,
+            peakT:peakT,peakF:peakF},
+          today:{date:today.date,trk_wh:today.trk_wh,fix_wh:today.fix_wh,gain_wh:today.gain_wh,gain_percent:today.gain_percent,
+            complete_minutes:today.complete_minutes,coverage_percent:today.coverage_percent,peakT:peakT,peakF:peakF},
+          week:daily.slice(-7).map(function(d){return {d:d.date.slice(5),g:d.gain_percent||0};}),
+          health:{cov:cov,gaps:(health.gaps||[]).length}};
+      });
+    });
+  }
+
+  /* ---- render ---- */
+  var firstRender=true;
+  function render(M){
+    var sun=solarPos(new Date()),now=new Date(),night=sun.el<0;
+    var inst=M.inst,t=M.today;
+    var peakT=t.peakT||inst.peakT||0,peakF=t.peakF||inst.peakF||0;
+    var instTag=(M.source==="live"&&night)?'<span class="x accent-k">son gündüz kaydı</span>':'<span class="x">anlık</span>';
+    var html='';
+    // üst
+    html+='<div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">panel-01 · '+LOC+' · takip paneli vs 35° sabit panel</div></div>'+
+      '<div class="live"><span class="pill"><span class="dot '+(M.online?'':'off')+'"></span>'+(M.online?'Çevrimiçi':'Çevrimdışı')+'</span>'+
+      '<span class="pill"><span class="dot '+(night?'night':'')+'"></span>'+(night?'Gece · park':'Gündüz')+'</span>'+
+      '<span class="pill mono js-clock">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span></div></div>';
+    // banner
+    html+=M.source==="demo"
+      ? '<div class="banner demo">Örnek veri (mock) — canlı backend bağlanınca <span class="mono">API_BASE</span> ile gerçek veriye geçer.</div>'
+      : '<div class="banner demo">Canlı veri · demo API. Gerçek cihaz bağlanınca aynı pano onunla çalışır.</div>';
+    // KPI
+    html+='<div class="grid g4">'+
+      kpi("Takip gücü",inst.trkW,"W",(inst.trkV!=null?fmtV(inst.trkV)+" · "+fmtA(inst.trkA):""),"var(--track)",instTag)+
+      kpi("Sabit gücü",inst.fixW,"W",(inst.fixV!=null?fmtV(inst.fixV)+" · "+fmtA(inst.fixA):""),"var(--fix)",instTag)+
+      kpi("Anlık kazanç",inst.gainPct,"%","takip önde","var(--good)",instTag)+
+      kpi("Bugün üretim",t.trk_wh,"Wh","sabit "+r1(t.fix_wh)+" Wh","var(--fark)",'<span class="x">'+esc(t.date)+'</span>')+
+      '</div>';
+    // VERSUS merkez
+    html+='<div class="card"><h3>Takip vs Sabit — gün içi güç <span class="x">katmanları tıkla · üstünde gez</span></h3>'+
+      '<div class="chips">'+
+        '<button class="chip'+(vState.trk?' on':'')+'" data-s="trk"><span class="d"></span>Takip</button>'+
+        '<button class="chip'+(vState.fix?' on':'')+'" data-s="fix"><span class="d"></span>Sabit</button>'+
+        '<button class="chip'+(vState.fark?' on':'')+'" data-s="fark"><span class="d"></span>Fark (kazanç)</button></div>'+
+      '<div class="cw" id="v-cw"><div class="chart" id="v-chart">'+versusSVG(M.series)+'</div><div class="tip" id="v-tip"></div></div></div>';
+    // güneş + günlük
+    html+='<div class="grid g2a">'+
+      '<div class="card"><h3>Güneş konumu <span class="x">canlı hesap</span></h3>'+
+        '<div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><div class="chart js-sun-arc" style="flex:1 1 230px;max-width:320px">'+sunArc(sun.el,sun.az)+'</div>'+
+        '<div class="sunnum"><div><div class="x" style="font-size:11px;color:var(--muted);text-transform:uppercase">Yükseklik</div><div class="v accent-k js-sun-el">'+(sun.el>=0?r1(sun.el)+"°":"ufuk altı")+'</div></div>'+
+        '<div><div class="x" style="font-size:11px;color:var(--muted);text-transform:uppercase">Azimut</div><div class="v js-sun-az">'+Math.round(sun.az)+'° '+cardinal(sun.az)+'</div></div></div></div>'+
+        '<div class="foot">NOAA yaklaşımı (±0.5°) · '+LOC+' · tarayıcı saati <span class="js-clock">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span> · cihazdan bağımsız</div></div>'+
+      '<div class="card"><h3>Günlük enerji <span class="x">'+esc(t.date)+'</span></h3>'+
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div class="chart" style="flex:1 1 150px">'+dailyBars(t)+'</div>'+
+        '<div><div class="v accent-t" style="font-family:var(--disp);font-size:30px;font-weight:700">+'+r1(t.gain_wh)+'<small style="font-size:14px;color:var(--muted)"> Wh</small></div>'+
+        '<div class="accent-g mono" style="font-weight:600">'+(t.gain_percent!=null?'+'+t.gain_percent+'% kazanç':'')+'</div>'+
+        '<div class="foot">'+(t.complete_minutes!=null?t.complete_minutes+' geçerli dk · %'+t.coverage_percent+' kapsama':'')+'</div></div></div></div>'+
+      '</div>';
+    // trend + telemetri
+    html+='<div class="grid g2a">'+
+      '<div class="card"><h3>Son 7 gün · kazanç trendi <span class="x">%</span></h3><div class="chart">'+trendBars(M.week)+'</div></div>'+
+      '<div class="card"><h3>Telemetri <span class="x">panel-01</span></h3>'+
+        '<dl class="readout">'+
+          rowR("Güneş açısı (hesap)",Math.round(sun.az)+"° / "+r1(sun.el)+"°")+
+          rowR("Servo açısı",inst.servoAz!=null?r1(inst.servoAz)+"° / "+r1(inst.servoEl)+"°":null)+
+          rowR("Takip V · akım",inst.trkV!=null?fmtV(inst.trkV)+" · "+fmtA(inst.trkA):null)+
+          rowR("Sabit V · akım",inst.fixV!=null?fmtV(inst.fixV)+" · "+fmtA(inst.fixA):null)+
+          rowR("Günün tepe gücü",r1(peakT)+" W (sabit "+r1(peakF)+" W)")+
+          rowR("Çalışma süresi",inst.uptime_s!=null?uptime(inst.uptime_s):null)+
+          rowR("Açılış",inst.boot!=null?"boot "+inst.boot:null)+
+        '</dl></div></div>';
+    // şema + sağlık
+    html+='<div class="grid g2">'+
+      '<div class="card"><h3>Canlı şema</h3><div class="scene">'+sceneSVG(inst)+'</div>'+
+        '<div class="legend" style="margin-top:10px"><b><span class="sw" style="background:var(--track)"></span>Takip</b><b><span class="sw" style="background:var(--fix)"></span>Sabit</b><b><span class="sw" style="background:var(--fark)"></span>Güneş</b></div></div>'+
+      '<div class="card"><h3>Cihaz sağlığı <span class="x">son günler</span></h3>'+
+        '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span class="mono" style="font-size:22px">%'+M.health.cov+'</span><span style="color:var(--muted)">ort. kapsama</span></div>'+
+        '<div style="height:9px;border-radius:5px;background:var(--grid);overflow:hidden;margin:8px 0 10px"><i style="display:block;height:100%;width:'+M.health.cov+'%;background:linear-gradient(90deg,var(--track),var(--fark));border-radius:5px"></i></div>'+
+        '<div class="mono" style="font-size:12px;display:flex;justify-content:space-between"><span>kesinti sayısı</span><span class="tag" style="background:rgba(255,138,61,.14);color:var(--track)">'+M.health.gaps+'</span></div>'+
+        '<div class="foot">Dakikalık kayıt · gün özeti '+(M.source==="live"?'/daily API\'den':'örnek')+' hesaplanır</div></div>'+
+      '</div>';
+
+    document.getElementById("app").innerHTML=html;
+    wireVersus(M.series);
+    document.querySelectorAll('.chip').forEach(function(c){c.addEventListener("click",function(){
+      var s=c.getAttribute("data-s");vState[s]=!vState[s];c.classList.toggle("on",vState[s]);
+      document.getElementById("v-chart").innerHTML=versusSVG(M.series);wireVersus(M.series);
+    });});
+    if(firstRender){animateKPIs();firstRender=false;}
+  }
+  function kpi(k,v,u,d,c,tag){var val=(v==null)?"—":r1(v);
+    return '<div class="card kpi" style="--c:'+c+'"><h3>'+k+' '+(tag||"")+'</h3>'+
+      '<div class="v"><span class="kpinum" data-to="'+(v==null?0:v)+'">'+(v==null?"—":"0")+'</span><small> '+u+'</small></div>'+
+      '<div class="d">'+esc(d)+'</div></div>';}
+  function rowR(k,v){return '<dt>'+k+'</dt><dd'+(v==null?' class="pend"':'')+'>'+(v==null?'— (cihaz göndermiyor)':v)+'</dd>';}
+  function animateKPIs(){document.querySelectorAll('.kpinum').forEach(function(el){
+    var to=+el.getAttribute("data-to");if(!to){return;}var dec=(to%1!==0),t0=performance.now();
+    function step(t){var k=Math.min(1,(t-t0)/750),val=to*k;el.textContent=dec?val.toFixed(1):Math.round(val);
+      if(k<1)requestAnimationFrame(step);else el.textContent=dec?to.toFixed(1):String(to);}
+    requestAnimationFrame(step);});}
+
+  function updateSun(){var s=solarPos(new Date()),now=new Date();
+    document.querySelectorAll(".js-sun-el").forEach(function(x){x.textContent=s.el>=0?r1(s.el)+"°":"ufuk altı";});
+    document.querySelectorAll(".js-sun-az").forEach(function(x){x.textContent=Math.round(s.az)+"° "+cardinal(s.az);});
+    document.querySelectorAll(".js-clock").forEach(function(x){x.textContent=pad(now.getHours())+":"+pad(now.getMinutes());});
+    document.querySelectorAll(".js-sun-arc").forEach(function(c){c.innerHTML=sunArc(s.el,s.az);});}
+
+  function boot(){
+    modelFromLive().then(render).catch(function(){ render(modelFromSample()); });
+  }
+  boot();
+  setInterval(updateSun,30000);
+  setInterval(function(){ if(API!==null)modelFromLive().then(render).catch(function(){}); },60000);
+})();
+</script>
+</body>
+</html>

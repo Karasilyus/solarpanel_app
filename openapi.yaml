@@ -1,0 +1,266 @@
+openapi: 3.1.0
+info:
+  title: Güneş Takip Sistemi API
+  version: 1.0.0-draft
+  description: >
+    Frontend tarafından önerilen okuma API'si sözleşmesi. Ayrıntılı açıklama ve
+    sorumluluk dağılımı için api-sozlesmesi.md. Birimler: güç mW, enerji mWh/dakika
+    (günlükte Wh), v volt, ma miliamper, açılar derece. Gün sınırı Europe/Istanbul.
+servers:
+  - url: /api/v1
+tags:
+  - name: devices
+  - name: ingest
+
+paths:
+  /ingest:
+    post:
+      tags: [ingest]
+      summary: Cihaz kayıtlarını al (firmware'e göre sabit; frontend kullanmaz)
+      description: Tek seferde en fazla 20 kayıt. (device_id, boot, seq) ile tekilleştirilir; idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 20
+              items: { $ref: '#/components/schemas/DeviceRecordRaw' }
+      responses:
+        '200':
+          description: Alındı
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: integer, example: 18 }
+                  duplicates: { type: integer, example: 2 }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /devices:
+    get:
+      tags: [devices]
+      summary: Cihaz listesi ve son durum
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeviceSummary' }
+
+  /devices/{deviceId}/latest:
+    get:
+      tags: [devices]
+      summary: En güncel kayıt (canlı panel)
+      parameters: [ { $ref: '#/components/parameters/DeviceId' } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinuteRecord' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /devices/{deviceId}/minutes:
+    get:
+      tags: [devices]
+      summary: Zaman aralığındaki ham dakikalık kayıtlar (gün içi eğriler)
+      description: ts=null kayıtlar dahil değildir. Maks. aralık 7 gün.
+      parameters:
+        - { $ref: '#/components/parameters/DeviceId' }
+        - { name: from, in: query, required: true, schema: { type: string }, description: ISO 8601 veya epoch }
+        - { name: to, in: query, required: true, schema: { type: string }, description: ISO 8601 veya epoch (dahil değil) }
+        - { name: fields, in: query, required: false, schema: { type: string }, description: "Virgülle kolon seçimi, ör. trk_avg,fix_avg,sun_el" }
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 2000, maximum: 10000 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MinuteRecord' }
+                  next_cursor: { type: [string, 'null'], example: null }
+        '400': { $ref: '#/components/responses/Error' }
+        '416': { $ref: '#/components/responses/Error' }
+
+  /devices/{deviceId}/days:
+    get:
+      tags: [devices]
+      summary: Günlük takip-vs-sabit karşılaştırma (ana metrik)
+      description: Agregasyon backend SQL'de. Gün sınırı Europe/Istanbul; yalnız geçerli dakikalar.
+      parameters:
+        - { $ref: '#/components/parameters/DeviceId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-01' }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-08' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DaySummary' }
+
+  /devices/{deviceId}/health:
+    get:
+      tags: [devices]
+      summary: Veri kalitesi / kapsama / boşluklar / yeniden başlatmalar
+      parameters:
+        - { $ref: '#/components/parameters/DeviceId' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+components:
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: { type: string }
+      example: s3-7cdfa1b2c3d4
+
+  responses:
+    Error:
+      description: Hata
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, example: bad_range }
+                  message: { type: string, example: "from, to'dan sonra olamaz" }
+
+  schemas:
+    PanelRaw:
+      type: object
+      description: Panel özeti. ok başarılı okuma, mwh dakikalık enerji (mWh), avg/min/max güç (mW), v volt, ma miliamper.
+      properties:
+        ok: { type: integer, example: 60 }
+        mwh: { type: number, example: 21.450 }
+        avg: { type: number, example: 1287.0 }
+        min: { type: number, example: 1201.3 }
+        max: { type: number, example: 1340.2 }
+        v: { type: number, example: 6.120 }
+        ma: { type: number, example: 210.3 }
+
+    Angles:
+      type: object
+      properties:
+        az: { type: number, example: 185.20 }
+        el: { type: number, example: 32.10 }
+
+    DeviceRecordRaw:
+      type: object
+      description: Cihazın gönderdiği ham kayıt (firmware). ts=0 → saat bilinmiyor.
+      required: [dev, seq, boot, up, n, trk, fix]
+      properties:
+        dev: { type: string, example: s3-7cdfa1b2c3d4 }
+        seq: { type: integer, example: 1523 }
+        boot: { type: integer, example: 4 }
+        up: { type: integer, example: 51840 }
+        ts: { type: integer, example: 1762603500, description: "UTC epoch; 0 = bilinmiyor" }
+        n: { type: integer, example: 60 }
+        night: { type: integer, enum: [0, 1], example: 0 }
+        trk: { $ref: '#/components/schemas/PanelRaw' }
+        fix: { $ref: '#/components/schemas/PanelRaw' }
+        sun: { $ref: '#/components/schemas/Angles' }
+        servo: { $ref: '#/components/schemas/Angles' }
+
+    MinuteRecord:
+      type: object
+      description: API'nin döndürdüğü işlenmiş dakikalık kayıt.
+      properties:
+        device_id: { type: string, example: s3-7cdfa1b2c3d4 }
+        boot: { type: integer, example: 4 }
+        seq: { type: integer, example: 1523 }
+        uptime_s: { type: integer, example: 51840 }
+        ts: { type: [string, 'null'], format: date-time, example: '2026-11-08T11:45:00Z' }
+        ts_epoch: { type: [integer, 'null'], example: 1762603500 }
+        ts_known: { type: boolean, example: true }
+        n: { type: integer, example: 60 }
+        night: { type: boolean, example: false }
+        trk: { $ref: '#/components/schemas/PanelRaw' }
+        fix: { $ref: '#/components/schemas/PanelRaw' }
+        sun: { $ref: '#/components/schemas/Angles' }
+        servo: { $ref: '#/components/schemas/Angles' }
+
+    DeviceSummary:
+      type: object
+      properties:
+        device_id: { type: string, example: s3-7cdfa1b2c3d4 }
+        online: { type: boolean, example: true }
+        last_record_at: { type: [string, 'null'], format: date-time, example: '2026-11-08T11:45:00Z' }
+        last_ts_epoch: { type: [integer, 'null'], example: 1762603500 }
+        last_boot: { type: integer, example: 4 }
+        last_seq: { type: integer, example: 1523 }
+        last_uptime_s: { type: integer, example: 51840 }
+
+    DaySummary:
+      type: object
+      description: gain_wh = trk_wh - fix_wh; gain_pct = gain_wh/fix_wh*100 (fix_wh=0 → null).
+      properties:
+        date: { type: string, format: date, example: '2026-11-07' }
+        trk_wh: { type: number, example: 11.84 }
+        fix_wh: { type: number, example: 9.77 }
+        gain_wh: { type: number, example: 2.07 }
+        gain_pct: { type: [number, 'null'], example: 21.2 }
+        trk_peak_mw: { type: number, example: 1392.0 }
+        fix_peak_mw: { type: number, example: 1131.0 }
+        valid_minutes: { type: integer, example: 548 }
+        total_minutes: { type: integer, example: 602 }
+        coverage_pct: { type: number, example: 91.0 }
+
+    Health:
+      type: object
+      properties:
+        device_id: { type: string, example: s3-7cdfa1b2c3d4 }
+        range:
+          type: object
+          properties:
+            from: { type: string, format: date, example: '2026-11-01' }
+            to: { type: string, format: date, example: '2026-11-08' }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date, example: '2026-11-07' }
+              records: { type: integer, example: 602 }
+              expected: { type: integer, example: 1440 }
+              coverage_pct: { type: number, example: 41.8 }
+              night_minutes: { type: integer, example: 790 }
+              ts_unknown: { type: integer, example: 0 }
+              boots: { type: array, items: { type: integer }, example: [4] }
+        gaps:
+          type: array
+          items:
+            type: object
+            properties:
+              from: { type: string, format: date-time, example: '2026-11-05T22:10:00Z' }
+              to: { type: string, format: date-time, example: '2026-11-06T05:03:00Z' }
+              missing_minutes: { type: integer, example: 413 }
+        boots:
+          type: array
+          items:
+            type: object
+            properties:
+              boot: { type: integer, example: 4 }
+              first_seq: { type: integer, example: 1 }
+              first_record_at: { type: string, format: date-time, example: '2026-11-06T05:03:00Z' }
