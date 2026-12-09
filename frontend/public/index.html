@@ -102,7 +102,9 @@ body{font-family:var(--sans);color:var(--ink);
 <script>
 (function(){
   "use strict";
-  var API="";  // aynı origin. Gerçek backend: "http://localhost:3000"
+  var API=new URLSearchParams(location.search).get("api")||"";  // aynı origin. Gerçek backend: ?api=http://localhost:3000
+  var DEVICE_ID="panel-01";
+  function istDate(daysAgo){return new Date(Date.now()+3*3600000-daysAgo*86400000).toISOString().slice(0,10);}
   var SAMPLE=JSON.parse(document.getElementById("sample").textContent);
   var R=Math.PI/180,Dg=180/Math.PI,LAT=41.03,LON=28.57,LOC="İstanbul, Tepecik";
   var pad=function(n){return String(n).padStart(2,"0");};
@@ -233,13 +235,14 @@ body{font-family:var(--sans);color:var(--ink);
   }
   function getJSON(q){return fetch(API+q,{headers:{Accept:"application/json"}}).then(function(r){if(!r.ok)throw new Error(q+" "+r.status);return r.json();});}
   function modelFromLive(){
-    return getJSON("/api/dashboard/daily").then(function(daily){
+    var dev="device_id="+encodeURIComponent(DEVICE_ID),range="&from="+istDate(7)+"&to="+istDate(0);
+    return getJSON("/api/dashboard/daily?"+dev+range).then(function(daily){
       if(!daily.length)throw new Error("veri yok");
       var today=daily[daily.length-1],seriesDate=today.date;
       return Promise.all([Promise.resolve(daily),
-        getJSON("/api/dashboard/status").catch(function(){return{};}),
-        getJSON("/api/dashboard/series?date="+seriesDate+"&interval=5").catch(function(){return{points:[]};}),
-        getJSON("/api/dashboard/health").catch(function(){return{days:[],gaps:[]};})
+        getJSON("/api/dashboard/status?"+dev).catch(function(){return{};}),
+        getJSON("/api/dashboard/series?"+dev+"&date="+seriesDate+"&interval=5").catch(function(){return{points:[]};}),
+        getJSON("/api/dashboard/health?"+dev+range).catch(function(){return{days:[],gaps:[]};})
       ]).then(function(a){
         var daily=a[0],st=a[1],series=a[2],health=a[3];
         var pts=(series.points||[]).filter(function(p){return p.trk_wh!=null;}).map(function(p){return {h:localHour(p.ts),trk:p.trk_wh*60,fix:(p.fix_wh||0)*60};});
@@ -302,7 +305,7 @@ body{font-family:var(--sans);color:var(--ink);
       '<div class="card"><h3>Günlük enerji <span class="x">'+esc(t.date)+'</span></h3>'+
         '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div class="chart" style="flex:1 1 150px">'+dailyBars(t)+'</div>'+
         '<div><div class="v accent-t" style="font-family:var(--disp);font-size:30px;font-weight:700">+'+r1(t.gain_wh)+'<small style="font-size:14px;color:var(--muted)"> Wh</small></div>'+
-        '<div class="accent-g mono" style="font-weight:600">'+(t.gain_percent!=null?'+'+t.gain_percent+'% kazanç':'')+'</div>'+
+        '<div class="accent-g mono" style="font-weight:600">'+(t.gain_percent!=null?'+'+r1(t.gain_percent)+'% kazanç':'')+'</div>'+
         '<div class="foot">'+(t.complete_minutes!=null?t.complete_minutes+' geçerli dk · %'+t.coverage_percent+' kapsama':'')+'</div></div></div></div>'+
       '</div>';
     // trend + telemetri
