@@ -102,7 +102,7 @@ body{font-family:var(--sans);color:var(--ink);
 <script>
 (function(){
   "use strict";
-  var API=new URLSearchParams(location.search).get("api")||"";  // aynı origin. Gerçek backend: ?api=http://localhost:3000
+  var API=new URLSearchParams(location.search).get("api")||"https://solarpanel-app.onrender.com";  // varsayılan: canlı backend (Render). Değiştir: ?api=http://localhost:3000
   var DEVICE_ID="panel-01";
   function istDate(daysAgo){return new Date(Date.now()+3*3600000-daysAgo*86400000).toISOString().slice(0,10);}
   var SAMPLE=JSON.parse(document.getElementById("sample").textContent);
@@ -235,7 +235,9 @@ body{font-family:var(--sans);color:var(--ink);
   }
   function getJSON(q){return fetch(API+q,{headers:{Accept:"application/json"}}).then(function(r){if(!r.ok)throw new Error(q+" "+r.status);return r.json();});}
   function modelFromLive(){
-    var dev="device_id="+encodeURIComponent(DEVICE_ID),range="&from="+istDate(7)+"&to="+istDate(0);
+    return getJSON("/api/devices").then(function(devs){
+    var id=(devs&&devs.length)?devs[0].device_id:DEVICE_ID;  // ilk cihazı otomatik bul, yoksa panel-01
+    var dev="device_id="+encodeURIComponent(id),range="&from="+istDate(7)+"&to="+istDate(0);
     return getJSON("/api/dashboard/daily?"+dev+range).then(function(daily){
       if(!daily.length)throw new Error("veri yok");
       var today=daily[daily.length-1],seriesDate=today.date;
@@ -262,6 +264,7 @@ body{font-family:var(--sans);color:var(--ink);
           health:{cov:cov,gaps:(health.gaps||[]).length}};
       });
     });
+    });
   }
 
   /* ---- render ---- */
@@ -280,7 +283,7 @@ body{font-family:var(--sans);color:var(--ink);
     // banner
     html+=M.source==="demo"
       ? '<div class="banner demo">Örnek veri (mock) — canlı backend bağlanınca <span class="mono">API_BASE</span> ile gerçek veriye geçer.</div>'
-      : '<div class="banner demo">Canlı veri · demo API. Gerçek cihaz bağlanınca aynı pano onunla çalışır.</div>';
+      : '<div class="banner demo">Canlı veri · Render + Neon. Gerçek cihaz bağlanınca aynı pano onunla çalışır.</div>';
     // KPI
     html+='<div class="grid g4">'+
       kpi("Takip gücü",inst.trkW,"W",(inst.trkV!=null?fmtV(inst.trkV)+" · "+fmtA(inst.trkA):""),"var(--track)",instTag)+
