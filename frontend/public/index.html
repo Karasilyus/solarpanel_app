@@ -104,6 +104,7 @@ body{font-family:var(--sans);color:var(--ink);
   "use strict";
   var API=new URLSearchParams(location.search).get("api")||"https://solarpanel-app.onrender.com";  // varsayılan: canlı backend (Render). Değiştir: ?api=http://localhost:3000
   var DEVICE_ID="panel-01";
+  var DEMO=new URLSearchParams(location.search).get("demo")!=null;  // ?demo=1 => örnek (mock) veri göster; aksi halde veri yoksa pano BOŞ görünür
   function istDate(daysAgo){return new Date(Date.now()+3*3600000-daysAgo*86400000).toISOString().slice(0,10);}
   var SAMPLE=JSON.parse(document.getElementById("sample").textContent);
   var R=Math.PI/180,Dg=180/Math.PI,LAT=41.03,LON=28.57,LOC="İstanbul, Tepecik";
@@ -176,7 +177,7 @@ body{font-family:var(--sans);color:var(--ink);
     return s+'</svg>';
   }
   function wireVersus(series){
-    var cw=document.getElementById("v-cw");if(!cw)return;var svg=cw.querySelector("svg"),tip=document.getElementById("v-tip"),guide=document.getElementById("v-guide");
+    var cw=document.getElementById("v-cw");if(!cw||!series.length)return;var svg=cw.querySelector("svg"),tip=document.getElementById("v-tip"),guide=document.getElementById("v-guide");
     var hs=series.map(function(p){return p.h;}),HMIN=Math.floor(Math.min.apply(null,hs)),HMAX=Math.ceil(Math.max.apply(null,hs)),X0=50,X1=1016;
     function move(ev){var r=svg.getBoundingClientRect(),cl=ev.touches?ev.touches[0]:ev;
       var rel=(cl.clientX-r.left)/r.width*1040,frac=Math.max(0,Math.min(1,(rel-X0)/(X1-X0))),h=HMIN+frac*(HMAX-HMIN);
@@ -233,6 +234,15 @@ body{font-family:var(--sans);color:var(--ink);
         complete_minutes:s.dayTot.complete,coverage_percent:s.dayTot.cov,peakT:s.dayTot.peakT,peakF:s.dayTot.peakF},
       week:s.week,health:{cov:s.health.cov,gaps:s.health.gaps}};
   }
+  function modelEmpty(){
+    return {source:"empty",online:false,night:(solarPos(new Date()).el<0),clock:null,
+      series:[],
+      inst:{trkW:null,fixW:null,gainPct:null,trkV:null,trkA:null,fixV:null,fixA:null,
+        servoAz:null,servoEl:null,uptime_s:null,boot:null,ts:null,peakT:0,peakF:0},
+      today:{date:"—",trk_wh:null,fix_wh:null,gain_wh:null,gain_percent:null,
+        complete_minutes:null,coverage_percent:0,peakT:0,peakF:0},
+      week:[],health:{cov:0,gaps:0}};
+  }
   function getJSON(q){return fetch(API+q,{headers:{Accept:"application/json"}}).then(function(r){if(!r.ok)throw new Error(q+" "+r.status);return r.json();});}
   function modelFromLive(){
     return getJSON("/api/devices").then(function(devs){
@@ -253,7 +263,7 @@ body{font-family:var(--sans);color:var(--ink);
         var days=(health.days||[]).filter(function(d){return d.records>0;});
         var cov=days.length?r1(days.reduce(function(x,d){return x+d.coverage_percent;},0)/days.length):0;
         return {source:"live",online:!!st.online,night:(solarPos(new Date()).el<0),clock:null,
-          series:pts.length?pts:modelFromSample().series,
+          series:pts,
           inst:{trkW:st.trk?st.trk.power_w:null,fixW:st.fix?st.fix.power_w:null,gainPct:st.gain_percent,
             trkV:st.trk?st.trk.v:null,trkA:st.trk?st.trk.ma:null,fixV:st.fix?st.fix.v:null,fixA:st.fix?st.fix.ma:null,
             servoAz:st.servo?st.servo.az:null,servoEl:st.servo?st.servo.el:null,uptime_s:st.uptime_s,boot:st.boot,ts:st.ts,
@@ -283,6 +293,8 @@ body{font-family:var(--sans);color:var(--ink);
     // banner
     html+=M.source==="demo"
       ? '<div class="banner demo">Örnek veri (mock) — canlı backend bağlanınca <span class="mono">API_BASE</span> ile gerçek veriye geçer.</div>'
+      : M.source==="empty"
+      ? '<div class="banner demo">Henüz veri yok — cihaz veri göndermeye başlayınca pano otomatik dolacak. (Backend çalışıyor.)</div>'
       : '<div class="banner demo">Canlı veri · Render + Neon. Gerçek cihaz bağlanınca aynı pano onunla çalışır.</div>';
     // KPI
     html+='<div class="grid g4">'+
@@ -332,7 +344,7 @@ body{font-family:var(--sans);color:var(--ink);
         '<div style="display:flex;justify-content:space-between;font-size:12.5px"><span class="mono" style="font-size:22px">%'+M.health.cov+'</span><span style="color:var(--muted)">ort. kapsama</span></div>'+
         '<div style="height:9px;border-radius:5px;background:var(--grid);overflow:hidden;margin:8px 0 10px"><i style="display:block;height:100%;width:'+M.health.cov+'%;background:linear-gradient(90deg,var(--track),var(--fark));border-radius:5px"></i></div>'+
         '<div class="mono" style="font-size:12px;display:flex;justify-content:space-between"><span>kesinti sayısı</span><span class="tag" style="background:rgba(255,138,61,.14);color:var(--track)">'+M.health.gaps+'</span></div>'+
-        '<div class="foot">Dakikalık kayıt · gün özeti '+(M.source==="live"?'/daily API\'den':'örnek')+' hesaplanır</div></div>'+
+        '<div class="foot">Dakikalık kayıt · gün özeti '+(M.source==="demo"?'örnek':'/daily API\'den')+' hesaplanır</div></div>'+
       '</div>';
 
     document.getElementById("app").innerHTML=html;
@@ -361,11 +373,12 @@ body{font-family:var(--sans);color:var(--ink);
     document.querySelectorAll(".js-sun-arc").forEach(function(c){c.innerHTML=sunArc(s.el,s.az);});}
 
   function boot(){
-    modelFromLive().then(render).catch(function(){ render(modelFromSample()); });
+    modelFromLive().then(render).catch(function(){ render(DEMO?modelFromSample():modelEmpty()); });
   }
   boot();
   setInterval(updateSun,30000);
-  setInterval(function(){ if(API!==null)modelFromLive().then(render).catch(function(){}); },60000);
+  setInterval(function(){ if(API===null)return;
+    modelFromLive().then(render).catch(function(){ if(!DEMO)render(modelEmpty()); }); },60000);
 })();
 </script>
 </body>
