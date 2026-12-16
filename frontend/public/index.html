@@ -86,7 +86,7 @@ body{font-family:var(--sans);color:var(--ink);
 </head>
 <body>
 <div class="col" id="app">
-  <div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">panel-01 · İstanbul, Tepecik · takip paneli vs 35° sabit</div></div>
+  <div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">cihaz bekleniyor · İstanbul, Tepecik · takip paneli vs 35° sabit</div></div>
     <div class="live"><span class="pill mono">bağlanıyor…</span></div></div>
   <div class="card">Yükleniyor…</div>
 </div>
@@ -225,7 +225,7 @@ body{font-family:var(--sans);color:var(--ink);
   /* ---- model kur: canlı veya örnek ---- */
   function modelFromSample(){
     var s=SAMPLE;var series=s.day.map(function(p){return {h:p.m/60,trk:p.trk,fix:p.fix};});
-    return {source:"demo",online:true,night:false,clock:null,
+    return {source:"demo",deviceId:"panel-01",online:true,night:false,clock:null,
       series:series,
       inst:{trkW:s.inst.trkW,fixW:s.inst.fixW,gainPct:r1((s.inst.trkW-s.inst.fixW)/s.inst.fixW*100),
         trkV:s.inst.trkV,trkA:s.inst.trkA,fixV:s.inst.fixV,fixA:s.inst.fixA,
@@ -235,7 +235,7 @@ body{font-family:var(--sans);color:var(--ink);
       week:s.week,health:{cov:s.health.cov,gaps:s.health.gaps}};
   }
   function modelEmpty(){
-    return {source:"empty",online:false,night:(solarPos(new Date()).el<0),clock:null,
+    return {source:"empty",deviceId:null,online:false,night:(solarPos(new Date()).el<0),clock:null,
       series:[],
       inst:{trkW:null,fixW:null,gainPct:null,trkV:null,trkA:null,fixV:null,fixA:null,
         servoAz:null,servoEl:null,uptime_s:null,boot:null,ts:null,peakT:0,peakF:0},
@@ -262,7 +262,7 @@ body{font-family:var(--sans);color:var(--ink);
         var today=daily[daily.length-1];
         var days=(health.days||[]).filter(function(d){return d.records>0;});
         var cov=days.length?r1(days.reduce(function(x,d){return x+d.coverage_percent;},0)/days.length):0;
-        return {source:"live",online:!!st.online,night:(solarPos(new Date()).el<0),clock:null,
+        return {source:"live",deviceId:id,online:!!st.online,night:(solarPos(new Date()).el<0),clock:null,
           series:pts,
           inst:{trkW:st.trk?st.trk.power_w:null,fixW:st.fix?st.fix.power_w:null,gainPct:st.gain_percent,
             trkV:st.trk?st.trk.v:null,trkA:st.trk?st.trk.ma:null,fixV:st.fix?st.fix.v:null,fixA:st.fix?st.fix.ma:null,
@@ -286,7 +286,7 @@ body{font-family:var(--sans);color:var(--ink);
     var instTag=(M.source==="live"&&night)?'<span class="x accent-k">son gündüz kaydı</span>':'<span class="x">anlık</span>';
     var html='';
     // üst
-    html+='<div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">panel-01 · '+LOC+' · takip paneli vs 35° sabit panel</div></div>'+
+    html+='<div class="top"><div><h1>Güneş Takip Panosu</h1><div class="sub">'+esc(M.deviceId||'cihaz bekleniyor')+' · '+LOC+' · takip paneli vs 35° sabit panel</div></div>'+
       '<div class="live"><span class="pill"><span class="dot '+(M.online?'':'off')+'"></span>'+(M.online?'Çevrimiçi':'Çevrimdışı')+'</span>'+
       '<span class="pill"><span class="dot '+(night?'night':'')+'"></span>'+(night?'Gece · park':'Gündüz')+'</span>'+
       '<span class="pill mono js-clock">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span></div></div>';
@@ -326,7 +326,7 @@ body{font-family:var(--sans);color:var(--ink);
     // trend + telemetri
     html+='<div class="grid g2a">'+
       '<div class="card"><h3>Son 7 gün · kazanç trendi <span class="x">%</span></h3><div class="chart">'+trendBars(M.week)+'</div></div>'+
-      '<div class="card"><h3>Telemetri <span class="x">panel-01</span></h3>'+
+      '<div class="card"><h3>Telemetri <span class="x">'+esc(M.deviceId||'cihaz bekleniyor')+'</span></h3>'+
         '<dl class="readout">'+
           rowR("Güneş açısı (hesap)",Math.round(sun.az)+"° / "+r1(sun.el)+"°")+
           rowR("Servo açısı",inst.servoAz!=null?r1(inst.servoAz)+"° / "+r1(inst.servoEl)+"°":null)+
@@ -373,6 +373,7 @@ body{font-family:var(--sans);color:var(--ink);
     document.querySelectorAll(".js-sun-arc").forEach(function(c){c.innerHTML=sunArc(s.el,s.az);});}
 
   function boot(){
+    render(DEMO?modelFromSample():modelEmpty());  // backend uyanırken beklerken hemen göster (boş/demo)
     modelFromLive().then(render).catch(function(){ render(DEMO?modelFromSample():modelEmpty()); });
   }
   boot();
