@@ -30,9 +30,12 @@ cp .env.example .env
 npm start
 ```
 
-`DATABASE_URL` değişkenini veya standart `PGHOST`, `PGPORT`, `PGDATABASE`,
-`PGUSER` ve `PGPASSWORD` değişkenlerini ayarlayın. Varsayılan `PORT` değeri
-`3000`'dür. `CORS_ORIGIN` varsayılan olarak `*` değerini kullanır. Dağıtım
+Neon bağlantısı için `DATABASE_URL` ayarlayın; bu değişken mevcutsa standart
+`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` ve `PGPASSWORD` değerlerine tercih
+edilir. Neon CLI'nin proje köküne yazdığı `.env.local` (yoksa `.env`) dosyası
+backend tarafından otomatik yüklenir. Yerel PostgreSQL için `PG*` değişkenlerini
+kullanmaya devam edebilirsiniz. Varsayılan `PORT` değeri `3000`'dür.
+`CORS_ORIGIN` varsayılan olarak `*` değerini kullanır. Dağıtım
 ortamında bu değişkeni izin verilen origin'leri virgülle ayırarak belirtecek
 şekilde ayarlayın.
 

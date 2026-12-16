@@ -5,6 +5,7 @@
   "description": "Solar panel minute-record ingestion API",
   "main": "src/server.js",
   "scripts": {
+    "build": "node --check src/server.js && node --check src/app.js && node --check src/records.js",
     "start": "node src/server.js",
     "test": "node --test"
   },

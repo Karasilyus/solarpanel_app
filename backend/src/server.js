@@ -1,9 +1,18 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({
+  path: [
+    path.resolve(__dirname, '../../.env.local'),
+    path.resolve(__dirname, '../../.env'),
+    path.resolve(__dirname, '../.env'),
+  ],
+});
 
 const { Pool } = require('pg');
 const { createApp } = require('./app');
 
-const pool = new Pool();
+const pool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL })
+  : new Pool();
 const port = Number(process.env.PORT || 3000);
 const app = createApp(pool);
 
