@@ -102,7 +102,7 @@ body{font-family:var(--sans);color:var(--ink);
 <script>
 (function(){
   "use strict";
-  var API=new URLSearchParams(location.search).get("api")||"https://solarpanel-app.onrender.com";  // varsayılan: canlı backend (Render). Değiştir: ?api=http://localhost:3000
+  var API=new URLSearchParams(location.search).get("api")||"https://solarpanel-api.onrender.com";  // varsayılan: canlı backend (Render). Değiştir: ?api=http://localhost:3000
   var DEVICE_ID="panel-01";
   var DEMO=new URLSearchParams(location.search).get("demo")!=null;  // ?demo=1 => örnek (mock) veri göster; aksi halde veri yoksa pano BOŞ görünür
   function istDate(daysAgo){return new Date(Date.now()+3*3600000-daysAgo*86400000).toISOString().slice(0,10);}
